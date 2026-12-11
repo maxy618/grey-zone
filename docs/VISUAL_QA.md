@@ -130,3 +130,83 @@ shadow-side mountain faces read dark (flat-material look, documented).
 
 Verdict: M4 map contract (§8/G19) ready for M5 wiring via
 `scenes/maps/test_map.tscn` (see `MapBuilder` header for the attach API).
+
+---
+
+## M3 — Weapons & lead marker (ShKAS 7.62 mm)
+
+Date: 2026-12-11. Owner files: `scripts/weapons/weapon_data.gd`,
+`scripts/weapons/ballistic_math.gd`, `scripts/weapons/ballistic_projectile.gd`,
+`scripts/weapons/gun_controller.gd`, `scripts/ui/lead_marker.gd`,
+`data/weapons/shkas_762.tres`, `tests/weapons/test_weapons.gd`.
+No textures: tracers and muzzle flash are flat-color boxes (M1 cubic canon);
+the lead marker is drawn lines/circle (WT pipper style).
+
+### WT values (canonical, verified this session)
+
+Source: WT Wiki unit page https://wiki.warthunder.com/unit/i-16_type24
+(fetched 2026-12-11) — Offensive armament: **4 × 7.62 mm ShKAS machine gun**,
+Ammunition **3,100 rounds**, Fire rate **1,800 shots/min**.
+`WeaponData` carries: `muzzle_velocity_mps = 825.0`,
+`rounds_per_min = 1800.0`, `ammo_per_gun = 775` (3100 / 4).
+**Muzzle velocity caveat:** the WT unit page and the WT ShKAS collection
+page (https://wiki.warthunder.com/collections/weapon/7_62mm_shkas) publish
+no muzzle-velocity figure; 825 m/s is the SPEC §7.1 provisional value for
+the ShKAS-class 7.62×54R ball round, kept per SPEC until WT publishes one.
+WT wins on conflict; structure/math do not change either way.
+
+### SPEC §7.1 discrepancy (flagged, SPEC untouched)
+
+SPEC §7.1 names only two cowl `gun_offsets` (x=±0.35 m). The M1 model
+exposes **four** muzzles (v02 armament fix, pipeline §5 row 4): cowl
+±0.35 m and wing ±2.70 m. `WeaponData` therefore carries all four offsets
+(measured from `models/i16_type24.glb` nodes and verified in-engine):
+MuzzleCowlL/R (∓0.35, 0.80, 3.00), MuzzleWingL/R (∓2.70, −0.45, 2.17),
+Godot local space, −Z forward. **GLB axis note:** the muzzle nodes' own
+−Z axis points DOWN in Godot space (probe-verified), so gun direction is
+always aircraft forward converged to the convergence point, never node −Z.
+
+### Design
+
+- **Fire model:** LMB (`ControlInput.fire`) fires all four guns
+  simultaneously (parallel choice — WT ShKAS installations fire all barrels
+  together, synchronized through the prop arc per SPEC §7.1; alternating
+  would halve burst mass). Recoil-free. Ammo 775/gun decrements per shot.
+- **Convergence:** every muzzle aims at CG + forward × 300 m
+  (`WeaponData.convergence_m`), applied per-muzzle from physical origins.
+- **Ballistics (single source of truth):** `BallisticMath` is the one code
+  path for both integration and the lead solver — same gravity factor
+  (1.0 × 9.81), same quadratic drag `a = −k·|v|·v` with
+  `k = ln(1/0.75)/400 ≈ 7.19205e-4` (≈25% speed loss by 400 m, SPEC §7.2),
+  semi-implicit Euler at 1/60 s × 2 substeps. Projectile init inherits
+  shooter velocity (SPEC §7.2/§7.3). Pooled (256), no per-shot allocation.
+- **Lead marker:** SPEC §7.3 iterative intercept with relative motion
+  (`(Vt−Vs)` term, minus-gravity aim-above term), `drag_time_factor = 1.16`
+  tuned against the §7.2 flyout (in-spec range 1.05–1.20). Hidden behind
+  camera / beyond 2500 m / outside 60° nose cone; snap-on-target-switch;
+  frame-rate-independent exp smoothing (τ = 0.08 s). Drawn circle + 4 ticks,
+  all sizes/colors from `WeaponData`.
+- **Hits:** segment-segment closest approach per substep vs moving target
+  spheres (r = 4.5 m at CG, SPEC §7.2) + ground despawn. No damage model
+  (locked out of scope); hit = signal + marker flash.
+
+### Test evidence (headless, deterministic, seed 42)
+
+Runner: `Godot_v4.7.2-stable_win64_console.exe --headless --path d:\grey-zone
+--script res://tests/weapons/test_weapons.gd` → **26/26 PASS, exit 0**,
+identical on 3 consecutive runs (G24 pattern). Key measured numbers:
+
+- G17 muzzle velocity: relative spawn speed 825.0 m/s (gate ±2%).
+- G17 convergence: worst closest approach 0.79 m at 300 m, 1.02 m at the
+  200 m bench (gate ≤1.5 m radius).
+- G18 intercept (400 m, 60 m/s crossing, shooter 70 m/s): simulated
+  closest approach 0.07 m (gate ≤2 m); negative control (straight fire)
+  misses by 30.09 m; hit registered through the pooled path (3.28 m).
+- Solver-vs-simulation agreement: 0.39 m (named tolerance 0.75 m).
+- Drag: speed at 400 m = 616.8 m/s → 25.2% loss (SPEC §7.2 ≈25%).
+- Four-muzzle volley: 4 projectiles from 4 distinct physical origins.
+- Magic audit (G27 pattern over all M3 scripts + tests): 0 suspects;
+  official `tools/magic_audit.gd` still PASS (exit 0). Flight suite
+  regression: 52/52 PASS, exit 0.
+- G22 (in-game shooting) remains for M5 windowed capture; the headless
+  hit-registration path above is its pass signal.
