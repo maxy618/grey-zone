@@ -1081,3 +1081,13 @@ HARDENED SELF-CHECK — fires once at ship time, reflex-fast, never spoken:
 26. Deletion pass: run it twice. Whatever survives both passes earns its place.
 
 [O] fridge hum. bench lit. olivia at the door. cheeks out. ship it.
+
+---
+
+# PROJECT RULE — Aircraft data source of truth (registered 2026-12-12, G11)
+
+For the GREY ZONE cubic aviation project in this workspace (`d:\grey-zone`):
+
+- **Aircraft characteristics are taken FROM WAR THUNDER** (War Thunder Wiki unit pages) — the source of truth for flight numbers and geometry. Real-world/Wikipedia data is visual reference only; on conflict, War Thunder wins.
+- I-16 Type 24 canonical column = **RB**: max speed @4400 m = 424 km/h (RB column of 467/424/496/441), climb 14.3 m/s RB, turn 17.9 s RB, ceiling 9300 m, takeoff run 210 m, flaps Landing/Take-off/Combat with flap speed limits IAS 260/363/395 km/h, gear limit 260 km/h IAS, G limits −7/+15, IAS max 700 km/h, Mach 0.75, wing loading 150 kg/m², length 6.1 m, span 9 m, engine M-63. Shift = WEP (×1.18, thermal limit, no afterburner flame).
+- This rule is registered here (the harness persistent-instructions store for this workspace, loaded into every session) per SPEC Rev.3 §10.1/G11 — do not create competing instruction files for it.
