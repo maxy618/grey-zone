@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3 uid="uid://testmapscene01"]
+
+[ext_resource type="Script" path="res://scripts/world/map_builder.gd" id="1"]
+[ext_resource type="Resource" path="res://data/maps/test_range.tres" id="2"]
+
+[node name="TestMap" type="Node3D"]
+script = ExtResource("1")
+map_data = ExtResource("2")

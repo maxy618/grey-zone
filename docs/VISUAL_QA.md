@@ -77,3 +77,56 @@ v01 untouched). Bbox identical to v01 (9.000/6.095/3.230, G4 PASS),
 all 10 pivots unchanged. **SPEC §7.1 flag:** `gun_offsets` names only
 the 2 cowl guns — model now exposes 4 muzzle points; SPEC touch-up
 requested (M3 WeaponData should carry all four).
+
+---
+
+## M4 — Test map (cubic range)
+
+Date: 2026-12-12. Owner files: `scripts/world/map_builder.gd`,
+`scripts/world/map_data.gd`, `scenes/maps/test_map.tscn`,
+`data/maps/test_range.tres`, `tools/map_qa_capture.gd`,
+`tests/world/test_map.gd`. Evidence: `qa/evidence/gameplay/map_v01/`
+(research), `map_v02/`, `map_v03/` (final captures + inspect notes).
+
+### Research (pre-build, SPEC §11)
+
+≥10 reference sets studied (small-airfield aerials, tower/hangar layouts,
+village/field patchwork aerials, snow-ridge aerials) + M1 I-16 canon renders
+inspected. Source list + §8 checklist: `map_v01/research_notes.md`.
+
+### Built (SPEC Rev.3 §8 contract, seed 42)
+
+- Ground 8000×8000 m plate, 250 m cells, 5-color seeded-hash palette.
+- Roads 12 m at x/z = ±1000, ±2000 (SPEC §8) + 2 prompt diagonals.
+- Airfield at `PlayArea.AIRFIELD_POS`: runway 800×45 m (PlayArea dims),
+  threshold bars + centerline dashes, parallel taxiway + 2 connectors,
+  apron, 2 hangars with big doors, control tower (shaft + glass cab).
+- 3 settlements (SPEC centers), 52 houses total (12–20/cluster) with
+  stepped-box pitched roofs + 1 tall block each.
+- Vegetation: 566 trees in 40 seeded groves (trunk + 2 foliage boxes) +
+  193 bushes; exclusion zones on runway/roads/settlements.
+- Mountain ring: 312 stepped segments in the 3800→4000 band, 300–700 m
+  heights (50 m quantization), snow band above 60% of max height.
+- Merged per-color meshes: 31 surfaces / 48,708 triangles total.
+- **Collision policy (SPEC §8 A10)**: NO colliders anywhere — fly-through
+  simplification, ground handling is flight-model clamp/gear logic only.
+  Asserted by headless test (`G19_no_colliders_flythrough`).
+
+### Defects found in captures → fixes (v01→v03, see inspect_notes.md)
+
+D1 hairline roads → contrast; D2 dark wall + floating snow → lighter rock,
+lower snow line, wider top step; D3 sparse settlement → tighter radius,
+brighter walls; D4/D9 distant airfield poses → closer poses; D5 overview
+camera inside mountain band → inside-bounds pose; D6 harsh checkerboard →
+softened palette; D8 centered snow steps hidden → flush inner face;
+D10 murky shadow faces → ambient up. v03 accepted; known limitation:
+shadow-side mountain faces read dark (flat-material look, documented).
+
+### Verification
+
+- Headless: `tests/world/test_map.gd` 28 PASS / 0 FAIL (G19: PlayArea dims,
+  counts, determinism, zero colliders, spawn API). Magic audit clean.
+- Windowed captures (6 poses × 3 versions) inspected per-PNG; v03 final.
+
+Verdict: M4 map contract (§8/G19) ready for M5 wiring via
+`scenes/maps/test_map.tscn` (see `MapBuilder` header for the attach API).
