@@ -25,3 +25,8 @@ dist/
 out/
 bin/
 obj/
+
+# Godot (SPEC Rev.3 §2 M2 .gitignore duty)
+.godot/
+qa_out/
+*.tmp

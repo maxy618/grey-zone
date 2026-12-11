@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="AircraftData" load_steps=2 format=3 uid="uid://i16type24data1"]
+
+[ext_resource type="Script" path="res://scripts/flight/aircraft_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "I-16 Type 24"
