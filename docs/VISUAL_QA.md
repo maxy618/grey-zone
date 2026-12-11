@@ -59,3 +59,21 @@ Details: `qa/evidence/blender/i16_type24_v01/inspect_notes.md`.
 
 Verdict: M1 Blender-side gates G4/G5 ready; G6/G7/G8 Godot-side
 evidence completes when M2's QA capture tool exists (SPEC §2 A7 chain).
+
+### M1 armament fix (v02, 2026-12-12) — D7
+
+User-verified defect: v01 model had NO gun barrels (only a
+GunsightPost). Root cause: **armament not researched upfront** in
+v01. Research-first fix (WT Wiki unit/i-16_type24: offensive
+armament = 4 × 7.62 mm ShKAS; photos: synchronized cowl blisters +
+wing leading-edge guns) added boxes-only: 2 cowl barrel boxes under
+new blister fairings on CowlTop (x=±0.35 m, tips y=−3.00, aft of prop
+disc rear face −3.035 → clear the arc), 2 wing barrel boxes at the
+leading edges (x=±2.70 m, tips y=−2.17), and 4 muzzle empties
+(MuzzleCowlL/R, MuzzleWingL/R; local −Z = forward, verified in the
+exported glb: Godot −Z). Evidence: `qa/evidence/blender/i16_type24_v02/`
+(front/top/hero/cowl+wing-gun close-ups, research + inspect notes;
+v01 untouched). Bbox identical to v01 (9.000/6.095/3.230, G4 PASS),
+all 10 pivots unchanged. **SPEC §7.1 flag:** `gun_offsets` names only
+the 2 cowl guns — model now exposes 4 muzzle points; SPEC touch-up
+requested (M3 WeaponData should carry all four).
