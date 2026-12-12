@@ -1,0 +1,42 @@
+# Godot
+.godot/
+*.translation
+
+# Экспортные артефакты
+export/
+exports/
+build/
+*.pck
+*.exe
+*.apk
+*.aab
+*.ipa
+*.zip
+
+# Blender (не игровые ассеты; исходники — в архиве)
+*.blend1
+*.blend2
+*.blend3
+
+# OS / редакторы
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Временные и мусорные файлы
+*.tmp
+*.bak
+*.log
+__pycache__/
+*.pyc
+
+# Примечание: qa/ НЕ игнорируется полностью — скриншоты и отчёты нужны.
+# Здесь только бинарный мусор внутри qa (кэши/временные дампы), не сам qa/.
+qa/**/*.tmp
+qa/**/*.bak
+qa/**/*.log
+qa/**/cache/
