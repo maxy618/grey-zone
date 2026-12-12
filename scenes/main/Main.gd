@@ -15,6 +15,8 @@ var _start_throttle := 0.85 # стартовая тяга на полосе (д�
 var _wired := false
 var _state_inited := false
 var _gear_touched := false # игрок нажал G — дальше шасси ведёт роутер
+var _flaps_touched := false # игрок нажал F — дальше закрылки ведёт роутер
+var _instructor_synced := false
 
 
 func _ready() -> void:
@@ -40,6 +42,10 @@ func _physics_process(delta: float) -> void:
 			# (иначе наземная модель выключится и самолёт провалится в землю).
 			if not _gear_touched:
 				cmd.gear_down = true
+			# Роутер стартует с combat (flaps=0) — на полосе закрылки takeoff;
+			# держим takeoff, пока игрок сам не нажмёт F.
+			if not _flaps_touched:
+				cmd.flaps = 1
 			player.set("command", cmd)
 			_player_cmd = cmd
 	if chase_camera != null and chase_camera.has_method("update_camera") and _player_cmd != null:
@@ -67,6 +73,13 @@ func _ensure_initialized() -> void:
 		_state_inited = true
 		_set_initial_player_command()
 		_init_player_state()
+	if not _instructor_synced and aim_instructor != null and player != null and aim_instructor.has_method("sync_to_direction"):
+		# Инструктор стартует с aim_dir=(0,0,-1); игрок на полосе смотрит +X —
+		# без синхронизации первый кадр даёт насыщенное отклонение крена.
+		var fwd := -player.global_transform.basis.z
+		if fwd.length() > 0.01:
+			aim_instructor.call("sync_to_direction", fwd.normalized(), false)
+			_instructor_synced = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -74,6 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_G:
 			_gear_touched = true
+		if key.pressed and not key.echo and key.keycode == KEY_F:
+			_flaps_touched = true
 		if key.pressed and not key.echo and key.keycode == KEY_R:
 			get_tree().reload_current_scene()
 

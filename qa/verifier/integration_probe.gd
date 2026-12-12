@@ -63,6 +63,11 @@ func _run() -> void:
 	_report("TARGET2_T10", t2)
 	var targets_after: Array = get_nodes_in_group("targets")
 	print("TARGETS_GROUP_T10 count=", targets_after.size())
+	# HUD ammo path (#43 p.3 / #46): read the AmmoLabel text after frames ran.
+	if hud != null:
+		var ammo_label: Node = hud.get_node_or_null("%AmmoLabel")
+		if ammo_label != null:
+			print("HUD_AMMO text=", ammo_label.get("text"))
 	print("INTEGRATION DONE")
 	quit(0)
 
