@@ -109,6 +109,10 @@ var basis_y: Vector3:
 var basis_z: Vector3:
 	get:
 		return _basis.z
+
+## Full basis for owners that mirror the model transform (controller root).
+func basis_xform() -> Basis:
+	return _basis
 var _flap_deg_smooth: float = 0.0
 var _damage_emit_accum: float = 0.0
 var _damage_model: Node = null

@@ -79,6 +79,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _wire_hud() -> void:
+	if player != null and chase_camera != null and chase_camera.has_method("set_target"):
+		chase_camera.call("set_target", player)
+	if player != null and input_router != null and input_router.has_method("set_aircraft"):
+		input_router.call("set_aircraft", player)
 	if hud == null:
 		return
 	if player != null:

@@ -102,6 +102,7 @@ func _physics_process(dt: float) -> void:
 	_time_s += dt
 	if auto_step_in_physics:
 		model.step(command, dt)
+	_sync_root_transform()
 	_update_visuals(dt)
 
 ## Manual single step (tests / owners that drive physics themselves).
@@ -111,7 +112,17 @@ func step_physics(dt: float) -> void:
 	model.command = command
 	model.braking = braking
 	model.step(command, dt)
+	_sync_root_transform()
 	_update_visuals(dt)
+
+## The Aircraft root must follow the model: consumers (TargetPilot,
+## ChaseCamera, HUD) read the ROOT global_position/basis, while the
+## FlightModel child owns the simulated state. Copy model state to the
+## root every tick (integration fix, verifier #32).
+func _sync_root_transform() -> void:
+	if model == null:
+		return
+	global_transform = Transform3D(model.basis_xform(), model.position_world())
 
 func get_state() -> Dictionary:
 	if model == null:
