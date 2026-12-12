@@ -1,0 +1,64 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/world/TestMap.tscn" id="2_map"]
+[ext_resource type="PackedScene" path="res://scenes/aircraft/Aircraft.tscn" id="3_air"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/ai/TargetPilot.gd" id="5_pilot"]
+[ext_resource type="Script" path="res://scripts/camera/ChaseCamera.gd" id="6_cam"]
+[ext_resource type="Script" path="res://scripts/input/InputRouter.gd" id="7_router"]
+[ext_resource type="Script" path="res://scripts/input/MouseAimInstructor.gd" id="8_instr"]
+
+[sub_resource type="Environment" id="Environment_1"]
+background_mode = 1
+background_color = Color(0.62, 0.7, 0.74, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.78, 0.72, 1)
+ambient_light_energy = 0.7
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+player = NodePath("Player")
+chase_camera = NodePath("ChaseCamera")
+hud = NodePath("HUD")
+input_router = NodePath("InputRouter")
+aim_instructor = NodePath("MouseAimInstructor")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_1")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.959931, -0.523599, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="TestMap" parent="." instance=ExtResource("2_map")]
+
+[node name="Player" parent="." instance=ExtResource("3_air")]
+transform = Transform3D(6.123233e-17, 0, 1, 0, 1, 0, -1, 0, 6.123233e-17, -280, 1.65, 0)
+
+[node name="Target1" parent="." instance=ExtResource("3_air")]
+transform = Transform3D(0.62161, 0, 0.783327, 0, 1, 0, -0.783327, 0, 0.62161, -900, 900, -700)
+
+[node name="TargetPilot" type="Node" parent="Target1"]
+script = ExtResource("5_pilot")
+
+[node name="Target2" parent="." instance=ExtResource("3_air")]
+transform = Transform3D(0.62161, 0, -0.783327, 0, 1, 0, 0.783327, 0, 0.62161, 1000, 1200, 800)
+
+[node name="TargetPilot" type="Node" parent="Target2"]
+script = ExtResource("5_pilot")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+transform = Transform3D(6.123233e-17, 0.139173, 0.990268, 0, 0.990268, -0.139173, -1, 0, 6.123233e-17, -294, 7, 0)
+current = true
+script = ExtResource("6_cam")
+
+[node name="InputRouter" type="Node" parent="."]
+script = ExtResource("7_router")
+
+[node name="MouseAimInstructor" type="Node" parent="."]
+script = ExtResource("8_instr")
+
+[node name="HUD" parent="." instance=ExtResource("4_hud")]
