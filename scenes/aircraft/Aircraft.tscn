@@ -1,0 +1,19 @@
+[gd_scene load_steps=5 format=3 uid="uid://aircraftroot1"]
+
+[ext_resource type="Script" path="res://scripts/flight/AircraftController.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/flight/FlightModel.gd" id="2"]
+[ext_resource type="Resource" path="res://resources/i16_type24.tres" id="3"]
+[ext_resource type="PackedScene" path="res://models/i16_type24.glb" id="4"]
+
+[node name="Aircraft" type="Node3D"]
+script = ExtResource("1")
+data = ExtResource("3")
+
+[node name="FlightModel" type="Node3D" parent="."]
+script = ExtResource("2")
+data = ExtResource("3")
+
+[node name="VisualRoot" type="Node3D" parent="FlightModel"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 0)
+
+[node name="i16_type24" parent="FlightModel/VisualRoot" instance=ExtResource("4")]
