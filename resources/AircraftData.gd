@@ -141,6 +141,13 @@ extends Resource
 @export var brake_decel_mps2: float = 3.5
 ## Tailwheel steering authority full below this speed, km/h.
 @export var ground_steer_full_kmh: float = 25.0
+## Ground roll hold: bank-angle restoring gain on the runway (gear keeps
+## wings level; stick demand adds on top). Prevents bank divergence.
+@export var ground_bank_hold_gain: float = 2.5
+## Ground roll-rate damping per second while in contact.
+@export var ground_roll_damping: float = 3.0
+## Ground heading hold gain (nose tracking on the runway roll).
+@export var ground_heading_hold_gain: float = 1.5
 
 # --- WT soft limits (NEVER hard clamps: vibration/drag/authority/damage) ---
 @export var max_ias_kmh: float = 700.0
@@ -183,6 +190,25 @@ extends Resource
 @export var angular_damping_pitch: float = 0.5
 @export var angular_damping_roll: float = 0.8
 @export var angular_damping_yaw: float = 0.6
+## Weathercock (directional) stability: yaw moment toward the velocity
+## vector, proportional to sin(sideslip) * q-ratio. Without it the nose
+## lags in a banked turn and sideslip diverges (probe: beta -> 90 deg).
+@export var weathercock_k: float = 1.2
+## Dihedral effect: roll moment proportional to sin(sideslip) * CL — the
+## low wing in a sideslip lifts, rolling wings-level. Stabilizes bank.
+@export var dihedral_k: float = 0.8
+## Ground stance hold gain: how strongly the taildragger attitude
+## (stance_pitch_deg) is enforced against the flight trim term while
+## rolling on the ground. 1.0 = full correction per tau_pitch.
+@export var stance_hold_gain: float = 2.5
+## Ground rotation: above rotate_start_kmh the held pitch target eases
+## from stance toward rotate_aoa_deg (pilot raises the tail and rotates
+## for liftoff), reaching it at rotate_full_kmh. Without it the wing
+## unloads at stance AoA, lift ~ weight, and the aircraft porpoises
+## along the runway instead of lifting off (live Main probe).
+@export var rotate_start_kmh: float = 90.0
+@export var rotate_full_kmh: float = 135.0
+@export var rotate_aoa_deg: float = 15.0
 ## Max commanded angular rates at full deflection + reference q, rad/s.
 @export var max_pitch_rate_rad_s: float = 1.6
 @export var max_roll_rate_rad_s: float = 2.6

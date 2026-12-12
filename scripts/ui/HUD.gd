@@ -24,6 +24,7 @@ const OVERHEAT_C := 125.0
 		aircraft = value
 		_ammo_checked = false
 		_ammo_property = ""
+		_weapon_system = null
 		_propagate_refs()
 @export var aim_instructor: Node:
 	set(value):
@@ -55,6 +56,7 @@ var _throttle := 0.0
 var _wep := false
 var _ammo_checked := false
 var _ammo_property := ""
+var _weapon_system: Node = null
 
 
 func _ready() -> void:
@@ -160,13 +162,31 @@ func _gear_down() -> bool:
 
 
 func _ammo_text() -> String:
-	# Боезапас: сначала ключи словаря состояния, затем свойство самолёта (см. _detect_ammo_property).
+	# Боезапас: ключи словаря состояния -> WeaponSystem под самолётом -> свойство самолёта.
 	for key in ["ammo", "ammo_count", "ammo_remaining", "ammo_left", "rounds", "rounds_left"]:
 		if _state.has(key):
 			return "AMMO %d" % int(_state[key])
+	var ws := _find_weapon_system()
+	if ws != null:
+		for method in ["get_ammo_remaining", "get_ammo"]:
+			if ws.has_method(method):
+				return "AMMO %d" % int(ws.call(method))
+		if ws.get("ammo_remaining") != null:
+			return "AMMO %d" % int(ws.get("ammo_remaining"))
 	if aircraft != null and _ammo_property != "":
 		return "AMMO %d" % int(aircraft.get(_ammo_property))
 	return "AMMO —"
+
+
+func _find_weapon_system() -> Node:
+	if _weapon_system != null and is_instance_valid(_weapon_system):
+		return _weapon_system
+	if aircraft == null:
+		return null
+	_weapon_system = aircraft.find_child("WeaponSystem", true, false)
+	if _weapon_system == null and aircraft.has_method("get_ammo"):
+		_weapon_system = aircraft
+	return _weapon_system
 
 
 func _detect_ammo_property() -> void:

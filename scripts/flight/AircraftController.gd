@@ -87,8 +87,10 @@ func _ready() -> void:
 		_visual_root = get_node_or_null("VisualRoot") as Node3D
 	_find_pivots()
 	# DamageModel (weapons worker) may exist as a sibling; forward its
-	# damaged signals if it exposes them (optional, guarded).
-	var dm: Node = get_node_or_null("DamageModel")
+	# damaged signals if it exposes them (optional, guarded). It lives
+	# under WeaponsRig since the weapons integration, so search
+	# recursively instead of direct-child only.
+	var dm: Node = find_child("DamageModel", true, false)
 	if dm != null and dm.has_signal("damaged"):
 		dm.connect("damaged", _on_damage_model_damaged)
 	if dm != null and dm.has_signal("destroyed"):
@@ -148,7 +150,24 @@ func get_state() -> Dictionary:
 		"flaps_state": model.flap_state,
 		"gear_down": model.gear_down,
 		"speed_ms": model.velocity_world.length(),
+		"ammo": _ammo_remaining(),
+		"on_ground": model.on_ground,
 	}
+
+## Ammunition remaining from WeaponSystem (weapons worker), -1 if absent.
+## HUD reads get_state()["ammo"] first (coordinator #43/#44).
+func _ammo_remaining() -> int:
+	var ws: Node = find_child("WeaponSystem", true, false)
+	if ws == null:
+		return -1
+	if ws.has_method("get_ammo_remaining"):
+		return int(ws.call("get_ammo_remaining"))
+	if ws.has_method("get_ammo"):
+		return int(ws.call("get_ammo"))
+	var v: Variant = ws.get("ammo_remaining")
+	if v != null:
+		return int(v)
+	return -1
 
 ## World muzzle transforms for WeaponSystem: positions from the GLB muzzle
 ## nodes (after the Y-180 visual root), direction = aircraft forward.

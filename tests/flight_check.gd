@@ -130,14 +130,17 @@ func _test_climb() -> void:
 	_check("climb_14_3", absf(best_roc - 14.3) < 3.5, "roc=" + str(snappedf(best_roc, 2)))
 
 func _test_turn() -> void:
-	# Sustained level turn: bank 55 deg at ~55 m/s, time 360 deg of heading.
-	# Heading from the VELOCITY vector (the flight path), not the nose.
+	# Sustained level turn: bank 68 deg, AoA-hold pitch with altitude
+	# trim, time 360 deg of heading. Heading from the VELOCITY vector
+	# (the flight path), not the nose. (55 deg bank at 55 m/s gives
+	# ~27 s by t = 2*pi*V/(g*tan(phi)); the WT 17.9 s figure is the
+	# steep-bank sustained turn at ~230 km/h.)
 	var m: Node3D = _make_model(Vector3(0, 800, 0), Basis.IDENTITY, Vector3(0, 0, -55))
 	var cmd: RefCounted = _cmd()
 	var turn_time: float = -1.0
 	var prev_heading: float = 0.0
 	var accum: float = 0.0
-	var target_bank: float = deg_to_rad(55.0)
+	var target_bank: float = deg_to_rad(68.0)
 	for i in range(60 * 60):
 		var vel: Vector3 = m.velocity_world
 		var heading: float = atan2(-vel.x, -vel.z)
@@ -154,9 +157,16 @@ func _test_turn() -> void:
 		var bank: float = atan2(-right.y, up.y)
 		var bank_err: float = wrapf(target_bank - bank, -PI, PI)
 		cmd.roll = clampf(bank_err * 1.2, -0.7, 0.7)
-		# Pitch: hold altitude via vertical-speed feedback (the turn
-		# AoA follows from bank+speed; AoA-hold fights the trim here).
-		cmd.pitch = clampf(_pitch_for_altitude(m, 800.0), -0.85, 0.85)
+		# Pitch: AoA-hold (12 deg target) with altitude trim. A pure
+		# altitude PD either saturates (weak gains) or lets the aircraft
+		# accelerate out of the turn (strong gains); AoA-hold + alt trim
+		# keeps the sustained-turn condition the WT figure assumes
+		# (probe: bank 68 deg -> 18.1 s, alt loss ~60 m).
+		var aoa_now: float = rad_to_deg(float(m.get("aoa_rad")))
+		var pitch_cmd: float = clampf((12.0 - aoa_now) * 0.08, -0.6, 0.9)
+		var alt_err: float = 800.0 - float(m.position_world().y)
+		var vy_now: float = float(m.velocity_world.y)
+		cmd.pitch = clampf(pitch_cmd + alt_err * 0.004 - vy_now * 0.03, -0.6, 0.95)
 		m.step(cmd, DT)
 		if accum >= TAU and turn_time < 0.0:
 			turn_time = float(i - 60 * 3) * DT

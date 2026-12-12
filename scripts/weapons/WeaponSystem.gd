@@ -40,7 +40,9 @@ func _ready() -> void:
 	_controller = _find_controller()
 	_has_command_prop = _detect_command_prop()
 	_resolve_muzzles()
-	_build_pool()
+	# Пул строится отложенно: add_child в current_scene из _ready даёт
+	# 'Parent node is busy setting up children' при запуске одной WeaponsRig.
+	call_deferred("_build_pool")
 	ammo_remaining = _ammo_total()
 	ammo_changed.emit(ammo_remaining)
 
@@ -66,6 +68,15 @@ func is_firing() -> bool:
 
 func get_ammo() -> int:
 	return ammo_remaining
+
+
+func get_ammo_remaining() -> int:
+	return ammo_remaining
+
+
+## Боезапас для HUD: AircraftController.get_state() дополняется ключом
+## "ammo" самим flight (см. запрос weapons в #43); до этого HUD может
+## читать get_ammo()/get_ammo_remaining() с этого узла напрямую.
 
 
 func _physics_process(delta: float) -> void:

@@ -31,6 +31,11 @@ extends Camera3D
 @export var free_look_sensitivity: float = 0.0035
 ## Минимальная высота камеры над землёй (y=0), м.
 @export var min_ground_height: float = 1.2
+## Порог скорости (м/с), ниже которого камера стабилизируется по горизонту
+## и не заваливается вместе с самолётом (земля, разбег).
+@export var low_speed_threshold: float = 30.0
+## Ширина плавного перехода стабилизации над порогом, м/с.
+@export var low_speed_fade: float = 15.0
 ## Ограничение тангажа free-look, рад.
 @export var free_pitch_limit: float = 1.35
 
@@ -40,6 +45,8 @@ var _free_yaw: float = 0.0
 var _free_pitch: float = 0.0
 var _smoothed_basis: Basis = Basis.IDENTITY
 var _initialized: bool = false
+var _prev_target_pos: Vector3 = Vector3.ZERO
+var _has_prev_pos: bool = false
 
 
 func _ready() -> void:
@@ -70,6 +77,21 @@ func update_camera(dt: float, zoom: bool, free_look: bool, free_dx: float, free_
 	var t_basis := target.global_transform.basis
 	var t_origin := target.global_transform.origin
 
+	# --- Горизонтальная стабилизация на малой скорости / на земле ---
+	# Камера не заваливается вместе с самолётом при speed < порога: базис
+	# самолёта выравнивается по мировому «верху» (крен убирается),
+	# free-look орбита применяется уже поверх выровненного базиса.
+	var speed := _get_target_speed(dt)
+	var level_factor := 0.0
+	if low_speed_fade > 0.0:
+		level_factor = clampf((low_speed_threshold + low_speed_fade - speed) / low_speed_fade, 0.0, 1.0)
+	else:
+		level_factor = 1.0 if speed < low_speed_threshold else 0.0
+	if level_factor > 0.0:
+		t_basis = t_basis.slerp(_leveled_basis(t_basis), level_factor)
+	_prev_target_pos = t_origin
+	_has_prev_pos = true
+
 	# --- Free-look: орбита вокруг самолёта, полёт не меняется ---
 	if free_look:
 		_free_yaw -= free_dx * free_look_sensitivity
@@ -88,7 +110,8 @@ func update_camera(dt: float, zoom: bool, free_look: bool, free_dx: float, free_
 	var orbit := Basis(Vector3.UP, _free_yaw) * Basis(Vector3.RIGHT, _free_pitch)
 	var desired_basis := t_basis * orbit
 	# Камера смотрит вперёд (-Z камеры = направление полёта без орбиты).
-	var desired_pos := t_origin - desired_basis.z * _current_distance + desired_basis.y * height_offset
+	# Позади самолёта: +basis.z (basis.z — «назад», forward = -basis.z).
+	var desired_pos := t_origin + desired_basis.z * _current_distance + desired_basis.y * height_offset
 
 	# --- Зум: дистанция и FOV плавно к целевым ---
 	var target_dist := zoom_distance if zoom else distance
@@ -115,7 +138,7 @@ func update_camera(dt: float, zoom: bool, free_look: bool, free_dx: float, free_
 
 	# Не под землю: ограничиваем высоту камеры снизу.
 	# desired_pos пересчитываем от сглаженного базиса для согласованности.
-	var smoothed_pos := t_origin - _smoothed_basis.z * _current_distance + _smoothed_basis.y * height_offset
+	var smoothed_pos := t_origin + _smoothed_basis.z * _current_distance + _smoothed_basis.y * height_offset
 	new_pos = new_pos.lerp(smoothed_pos, pos_t)
 	if new_pos.y < min_ground_height:
 		new_pos.y = min_ground_height
@@ -128,7 +151,9 @@ func _snap_to_target() -> void:
 		return
 	var t_basis := target.global_transform.basis
 	var t_origin := target.global_transform.origin
-	var pos := t_origin - t_basis.z * _current_distance + t_basis.y * height_offset
+	_prev_target_pos = t_origin
+	_has_prev_pos = true
+	var pos := t_origin + t_basis.z * _current_distance + t_basis.y * height_offset
 	if pos.y < min_ground_height:
 		pos.y = min_ground_height
 	global_transform = Transform3D(t_basis, pos)
@@ -145,3 +170,33 @@ func get_current_distance() -> float:
 func reset_free_look() -> void:
 	_free_yaw = 0.0
 	_free_pitch = 0.0
+
+
+## Скорость цели, м/с: из get_state() (speed_ms/velocity), иначе по дельте позиции.
+func _get_target_speed(dt: float) -> float:
+	if target != null and target.has_method("get_state"):
+		var state: Dictionary = target.call("get_state")
+		if state.has("speed_ms"):
+			return float(state["speed_ms"])
+		if state.has("velocity"):
+			var v: Vector3 = state.get("velocity", Vector3.ZERO)
+			return v.length()
+	if _has_prev_pos and dt > 0.0 and target != null:
+		return target.global_position.distance_to(_prev_target_pos) / dt
+	return 0.0
+
+
+## Базис с тем же направлением носа, но «верх» выровнен по мировому верху
+## (крен убран). При носе строго вверх/вниз — fallback на текущий right.
+func _leveled_basis(basis: Basis) -> Basis:
+	var fwd := -basis.z
+	if fwd.length_squared() < 1e-6:
+		return basis
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP)
+	if right.length_squared() < 1e-6:
+		right = basis.x.normalized()
+	else:
+		right = right.normalized()
+	var up := right.cross(fwd).normalized()
+	return Basis(right, up, -fwd).orthonormalized()

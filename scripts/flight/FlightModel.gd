@@ -99,6 +99,8 @@ var flap_deg_current: float = 0.0
 var prop_rev_s: float = 0.0
 
 var _load_g_smooth: float = 1.0
+var _ground_heading: float = 0.0
+var _ground_heading_init: bool = false
 ## Exposed basis rows for headless tests (global_transform needs tree entry).
 var basis_x: Vector3:
 	get:
@@ -153,13 +155,15 @@ func _sync_node_transform() -> void:
 
 ## Optional DamageModel (weapons worker): sibling node named "DamageModel"
 ## under the Aircraft root (parent of this node) or under this node.
+## Since the weapons integration it lives under WeaponsRig, so the
+## search is recursive from the Aircraft root (parent).
 func _find_damage_model() -> Node:
 	if _damage_model_checked:
 		return _damage_model
 	_damage_model_checked = true
 	var parent: Node = get_parent()
 	if parent != null:
-		_damage_model = parent.get_node_or_null("DamageModel")
+		_damage_model = parent.find_child("DamageModel", true, false)
 	if _damage_model == null:
 		_damage_model = get_node_or_null("DamageModel")
 	return _damage_model
@@ -382,7 +386,7 @@ func step(cmd: FlightCommand, dt: float) -> void:
 			var kmh_h: float = vh_len * KMH_PER_MPS
 			var steer_auth: float = clampf(ONE - kmh_h / maxf(data.ground_steer_full_kmh, ONE), ZERO, ONE)
 			if steer_auth > ZERO and absf(yaw_in) > EPS_SPEED:
-				ground_yaw_rate = -yaw_in * steer_auth * data.max_yaw_rate_rad_s * HALF
+				ground_yaw_rate = yaw_in * steer_auth * data.max_yaw_rate_rad_s * HALF
 	else:
 		on_ground = false
 	accel += ground_accel
@@ -399,6 +403,12 @@ func step(cmd: FlightCommand, dt: float) -> void:
 	var q_des: float = pitch_in * data.max_pitch_rate_rad_s * q_ratio * eff * dm_pitch
 	var p_des: float = roll_in * data.max_roll_rate_rad_s * q_ratio * eff * dm_roll
 	var r_des: float = yaw_in * data.max_yaw_rate_rad_s * q_ratio * eff * dm_yaw
+	# Directional stability: weathercock yaw toward the velocity vector
+	# (nose follows the airflow in a turn; beta>0 when the nose lags).
+	# Dihedral: sideslip rolls the aircraft wings-level (low wing lifts).
+	var sin_beta: float = sin(sideslip_rad)
+	r_des += sin_beta * data.weathercock_k * q_ratio * eff
+	p_des -= sin_beta * cl_current * data.dihedral_k * q_ratio * eff
 	# Stall nose-drop: pitch moment pushes nose down beyond alpha_stall.
 	if stalled:
 		var over_rad: float = alpha_eff - data.alpha_stall_rad
@@ -413,8 +423,12 @@ func step(cmd: FlightCommand, dt: float) -> void:
 	# the reference speed; the stick adds rate demand on top of trim.
 	var trim_alpha: float = data.alpha_zero_lift_rad + (data.alpha_stall_rad - data.alpha_zero_lift_rad) * 0.18
 	var pitch_err: float = trim_alpha - alpha_eff
-	q_des += pitch_err * data.pitch_trim_gain * q_ratio * eff
-	q_des -= rates.y * data.pitch_damping_rate * q_ratio
+	# On the ground the flight trim must not fight the stance hold: the
+	# stabilizer does not hold AoA against the gear. Skip trim+damping
+	# while in contact so stance (and the pilot) own pitch.
+	if not on_ground:
+		q_des += pitch_err * data.pitch_trim_gain * q_ratio * eff
+		q_des -= rates.y * data.pitch_damping_rate * q_ratio
 	# Stick demand is rate-based; trim/damping must not fight a held stick
 	# (they only shape hands-off behavior). Blend trim out with stick.
 	var stick_blend: float = clampf(absf(pitch_in) * 2.0, ZERO, ONE)
@@ -436,8 +450,29 @@ func step(cmd: FlightCommand, dt: float) -> void:
 		var f_flat: Vector3 = Vector3(fwd.x, ZERO, fwd.z)
 		if f_flat.length_squared() > EPS_LEN2:
 			var pitch_now: float = asin(clampf(fwd.y, -ONE, ONE))
-			var stance_err: float = stance - pitch_now
-			rates.y += stance_err * (ONE - exp(-dt / maxf(data.tau_pitch_s, EPS_TAU))) * HALF
+			# Ground rotation: above rotate_start the held attitude eases
+			# from stance toward the rotation AoA (tail up, nose up for
+			# liftoff) instead of unloading the wing at stance AoA.
+			var rot_t: float = clampf((ias_kmh - data.rotate_start_kmh) / maxf(data.rotate_full_kmh - data.rotate_start_kmh, ONE), ZERO, ONE)
+			var pitch_target: float = lerpf(stance, data.rotate_aoa_deg * DEG_TO_RAD, rot_t)
+			var stance_err: float = pitch_target - pitch_now
+			# Strong stance hold: on the ground the taildragger attitude
+		# must win over the flight trim term, or the nose settles to
+		# trim AoA (~2 deg), AoA collapses and liftoff needs 230+ km/h
+		# (probe: 798 m run at heading -X with zero sticks).
+			rates.y += stance_err * (ONE - exp(-dt / maxf(data.tau_pitch_s, EPS_TAU))) * data.stance_hold_gain
+		# Roll/yaw hold on the ground: the gear keeps the wings level and
+		# the nose on heading unless the pilot commands otherwise. Without
+		# this, any roll-rate leak integrates into a growing bank on the
+		# runway (coordinator diag: 51 deg bank at f=900 with zero sticks).
+		var bank_now: float = atan2(-right.y, up.y)
+		var bank_hold: float = clampf(-bank_now * data.ground_bank_hold_gain, -ONE, ONE)
+		rates.x += bank_hold * data.max_roll_rate_rad_s * q_ratio * (ONE - exp(-dt / maxf(data.tau_roll_s, EPS_TAU)))
+		rates.x *= ONE - clampf(data.ground_roll_damping * dt, ZERO, ONE)
+		var heading_now: float = atan2(-fwd.x, -fwd.z)
+		if _ground_heading_init:
+			var head_err: float = wrapf(_ground_heading - heading_now, -PI_VALUE, PI_VALUE)
+			rates.z += clampf(head_err * data.ground_heading_hold_gain, -ONE, ONE) * data.max_yaw_rate_rad_s * q_ratio * (ONE - exp(-dt / maxf(data.tau_yaw_s, EPS_TAU)))
 	angular_velocity_body = rates
 	# Visual surface demands follow the (possibly damaged) effectiveness.
 	surface_pitch = clampf(pitch_in * eff * dm_pitch, -ONE, ONE)
@@ -448,10 +483,16 @@ func step(cmd: FlightCommand, dt: float) -> void:
 
 	# --- integrate translation + rotation (semi-implicit Euler) ---
 	velocity_world += accel * dt
+	# Body-axis rotation (post-multiply): pitch about body RIGHT (+q = nose
+	# up), roll about body BACK with sign flipped (Basis(BACK,+a) banks
+	# LEFT in Godot handedness, so p>0 bank-right needs -p), yaw about
+	# body UP with sign flipped (r>0 = nose right). World-axis
+	# premultiplication swapped pitch/roll at yawed headings (Main spawn
+	# heading -X: pitch demand rolled the aircraft, roll demand pitched).
 	var rot_x: Basis = Basis(Vector3.RIGHT, rates.y * dt)
-	var rot_z: Basis = Basis(Vector3.BACK, rates.x * dt)
+	var rot_z: Basis = Basis(Vector3.BACK, -rates.x * dt)
 	var rot_y: Basis = Basis(Vector3.UP, -rates.z * dt)
-	_basis = (rot_y * rot_x * rot_z * _basis).orthonormalized()
+	_basis = (_basis * rot_y * rot_x * rot_z).orthonormalized()
 	if ground_yaw_rate != ZERO:
 		var grow: Basis = Basis(Vector3.UP, ground_yaw_rate * dt)
 		_basis = (grow * _basis).orthonormalized()
@@ -462,6 +503,11 @@ func step(cmd: FlightCommand, dt: float) -> void:
 		if velocity_world.y < ZERO:
 			velocity_world.y = ZERO
 	on_ground = gear_transit > HALF and _pos.y <= ground_gear_h + EPS_GROUND_BAND and velocity_world.y <= EPS_VY
+	if on_ground and not _ground_heading_init:
+		_ground_heading = atan2(-forward_world().x, -forward_world().z)
+		_ground_heading_init = true
+	elif not on_ground:
+		_ground_heading_init = false
 	_sync_node_transform()
 
 	# --- load factor (specific force along body up / g), smoothed ---
