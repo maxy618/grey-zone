@@ -37,6 +37,7 @@ func _run() -> void:
 	_test_soft_limits()
 	_test_wep_thermal()
 	_test_stall()
+	_test_fuel()
 	print("FLIGHT_CHECK done failures=", _failures)
 	quit(_failures)
 
@@ -298,4 +299,25 @@ func _test_stall() -> void:
 			break
 	print("STALL saw=", saw_stall, " max_aoa_deg=", snappedf(max_aoa, 1))
 	_check("stall_breaks", saw_stall, "max_aoa=" + str(snappedf(max_aoa, 1)))
+	m.queue_free()
+
+func _test_fuel() -> void:
+	# Fuel burn: 60 s at full throttle from a full tank; print litres used.
+	# Then drain the tank: engine must produce no thrust (physics glide).
+	var m: Node3D = _make_model(Vector3(0, 800, 0), Basis.IDENTITY, Vector3(0, 0, -55))
+	var cmd: RefCounted = _cmd()
+	var fuel0: float = float(m.get("fuel_l"))
+	for i in range(60 * 60):
+		m.step(cmd, DT)
+	var used_60s: float = fuel0 - float(m.get("fuel_l"))
+	print("FUEL60 used_l=", snappedf(used_60s, 0.1), " left_l=", snappedf(float(m.get("fuel_l")), 0.1),
+		" capacity_l=", snappedf(fuel0, 0.1))
+	_check("fuel_burn_60s", used_60s > 3.0 and used_60s < 15.0, "used=" + str(snappedf(used_60s, 0.1)))
+	m.set("fuel_l", 0.0)
+	m.set("fuel_empty", true)
+	for i in range(30):
+		m.step(cmd, DT)
+	var thrust_empty: float = float(m.get("thrust_n"))
+	print("FUEL_EMPTY thrust_n=", int(thrust_empty), " fuel_empty=", m.get("fuel_empty"))
+	_check("fuel_empty_no_thrust", thrust_empty <= 0.01 and bool(m.get("fuel_empty")), "thrust=" + str(int(thrust_empty)))
 	m.queue_free()

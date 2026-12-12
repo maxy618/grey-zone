@@ -270,7 +270,9 @@ func _add_zone_for_visual(visual: Node, component: String) -> void:
 		return
 	var zone := Area3D.new()
 	zone.name = "HitZone_" + String(visual.name)
-	zone.collision_layer = 0
+	# Слой 2 (бит 2): ray-query пули (маска 0xFFFFFFFF, collide_with_areas)
+	# не попадает в объекты со слоем 0 — зоны обязаны быть на слое.
+	zone.collision_layer = 2
 	zone.collision_mask = 0
 	zone.monitoring = false
 	zone.monitorable = true

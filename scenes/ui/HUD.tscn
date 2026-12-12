@@ -28,7 +28,7 @@ layout_mode = 1
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 28.0
-offset_top = -128.0
+offset_top = -152.0
 offset_right = 220.0
 offset_bottom = -28.0
 grow_horizontal = 1
@@ -55,6 +55,13 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.93, 0.91, 0.84, 0.55)
 theme_override_font_sizes/font_size = 16
 text = "M 0.00"
+
+[node name="FuelLabel" type="Label" parent="VBoxLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.91, 0.84, 1)
+theme_override_font_sizes/font_size = 16
+text = "FUEL 700L"
 
 [node name="VBoxRight" type="VBoxContainer" parent="."]
 layout_mode = 1

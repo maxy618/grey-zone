@@ -67,6 +67,10 @@ var wep_active: bool = false
 var wep_cutout: bool = false
 var overheated: bool = false
 var on_ground: bool = false
+## Fuel state (litres). Empty tank -> engine produces no power (physics,
+## not a scripted kill): thrust decays to a glide.
+var fuel_l: float = 0.0
+var fuel_empty: bool = false
 
 var ias_kmh: float = 0.0
 var mach: float = 0.0
@@ -146,6 +150,8 @@ func reset_state(pos: Vector3, basis: Basis, vel: Vector3) -> void:
 	wep_cutout = false
 	overheated = false
 	wep_active = false
+	fuel_l = data.fuel_capacity_l if data != null else 700.0
+	fuel_empty = fuel_l <= ZERO
 	_damage_emit_accum = 0.0
 	_sync_node_transform()
 	_update_derived()
@@ -322,6 +328,12 @@ func step(cmd: FlightCommand, dt: float) -> void:
 	# --- engine: shaft power curve, WEP, thermal model ---
 	_update_thermal(dt, wep_req, throttle)
 	var shaft_kw: float = _shaft_power_kw(altitude, throttle)
+	# Fuel burn proportional to shaft power drawn (WEP/altitude lapse
+	# included); idle flow while the engine runs at closed throttle.
+	if not fuel_empty:
+		var burn_lph: float = data.fuel_idle_lph + data.fuel_burn_lph_at_rated * (shaft_kw / maxf(data.engine_power_kw, ONE))
+		fuel_l = maxf(fuel_l - burn_lph * dt / 3600.0, ZERO)
+		fuel_empty = fuel_l <= ZERO
 	var v_ref: float = data.max_speed_rated_kmh / KMH_PER_MPS
 	var eta: float = data.prop_eta0 * (ONE - speed / maxf(data.prop_eta_decay_denominator * v_ref, ONE))
 	eta = clampf(eta, data.prop_eta_min, ONE)
@@ -604,6 +616,8 @@ func _update_thermal(dt: float, wep_req: bool, throttle: float) -> void:
 			heat = minf(heat + data.heat_cool_per_s * dt * HALF, target)
 
 func _shaft_power_kw(altitude: float, throttle: float) -> float:
+	if fuel_empty:
+		return ZERO
 	var power: float = data.engine_power_kw * clampf(throttle, ZERO, ONE)
 	if altitude > data.engine_rated_altitude_m:
 		var dh: float = altitude - data.engine_rated_altitude_m

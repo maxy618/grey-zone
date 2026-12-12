@@ -133,6 +133,7 @@ func get_state() -> Dictionary:
 			"altitude_m": 0.0, "g_force": 1.0, "aoa_deg": 0.0,
 			"throttle": 0.0, "wep_active": false, "engine_temp": 0.0,
 			"flaps_state": 0, "gear_down": true, "speed_ms": 0.0,
+			"fuel_l": 0.0, "fuel_empty": true,
 		}
 	var throttle: float = 0.0
 	if command != null:
@@ -152,6 +153,8 @@ func get_state() -> Dictionary:
 		"speed_ms": model.velocity_world.length(),
 		"ammo": _ammo_remaining(),
 		"on_ground": model.on_ground,
+		"fuel_l": model.fuel_l,
+		"fuel_empty": model.fuel_empty,
 	}
 
 ## Ammunition remaining from WeaponSystem (weapons worker), -1 if absent.

@@ -12,11 +12,11 @@ extends Camera3D
 ## Цель (самолёт игрока).
 @export var target: Node3D
 ## Дистанция камеры позади самолёта, м.
-@export var distance: float = 14.0
+@export var distance: float = 9.0
 ## Высота камеры над самолётом в локальной системе, м.
-@export var height_offset: float = 3.0
+@export var height_offset: float = 2.0
 ## Дистанция при зуме, м.
-@export var zoom_distance: float = 6.0
+@export var zoom_distance: float = 5.0
 ## FOV обычный / при зуме, градусы.
 @export var fov_normal: float = 75.0
 ## FOV при зуме (ПКМ), градусы.
@@ -39,7 +39,7 @@ extends Camera3D
 ## Ограничение тангажа free-look, рад.
 @export var free_pitch_limit: float = 1.35
 
-var _current_distance: float = 14.0
+var _current_distance: float = 9.0
 var _current_fov: float = 75.0
 var _free_yaw: float = 0.0
 var _free_pitch: float = 0.0

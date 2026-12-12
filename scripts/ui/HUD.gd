@@ -8,6 +8,7 @@ const COL_TEXT := Color(0.93, 0.91, 0.84, 1.0)
 const COL_DIM := Color(0.93, 0.91, 0.84, 0.5)
 const COL_AMBER := Color(0.88, 0.64, 0.27, 1.0)
 const COL_WARN := Color(0.95, 0.36, 0.26, 1.0)
+const COL_FUEL_OK := Color(0.55, 0.68, 0.42, 1.0)
 const COL_BAR_BG := Color(0.93, 0.91, 0.84, 0.25)
 
 # Пороги предупреждений. И-16: перегрузки −7/+15 G, max IAS 700 км/ч, Mach 0.75.
@@ -18,6 +19,8 @@ const G_WARN_NEG := -5.6
 const FLUTTER_IAS_KMH := 650.0
 const FLUTTER_MACH := 0.70
 const OVERHEAT_C := 125.0
+# Топливо: красная зона ниже этой доли остатка от полного бака.
+const FUEL_LOW_FRAC := 0.10
 
 @export var aircraft: Node:
 	set(value):
@@ -40,6 +43,7 @@ const OVERHEAT_C := 125.0
 @onready var _ias_label: Label = %IasLabel
 @onready var _alt_label: Label = %AltLabel
 @onready var _mach_label: Label = %MachLabel
+@onready var _fuel_label: Label = %FuelLabel
 @onready var _throttle_label: Label = %ThrottleLabel
 @onready var _wep_label: Label = %WepLabel
 @onready var _temp_label: Label = %TempLabel
@@ -54,6 +58,9 @@ var _vel_pos := Vector2.ZERO
 var _show_vel := false
 var _throttle := 0.0
 var _wep := false
+var _fuel_frac := 1.0
+var _fuel_low := false
+var _fuel_max_l := 0.0
 var _ammo_checked := false
 var _ammo_property := ""
 var _weapon_system: Node = null
@@ -121,6 +128,7 @@ func _update_labels() -> void:
 	_ias_label.text = "IAS %d" % int(round(_num("ias_kmh")))
 	_alt_label.text = "ALT %d M" % int(round(_num("altitude_m")))
 	_mach_label.text = "M %.2f" % _num("mach")
+	_update_fuel()
 	_throttle_label.text = "THR %d%%" % int(round(_throttle * 100.0))
 	_temp_label.text = "TEMP %d°C" % int(round(_num("engine_temp")))
 	_flaps_label.text = "FLAPS " + _flaps_letter()
@@ -131,6 +139,24 @@ func _update_labels() -> void:
 	_gear_label.add_theme_color_override("font_color", COL_TEXT if gear_down else COL_DIM)
 
 	_update_warnings()
+
+
+func _update_fuel() -> void:
+	# Топливо из get_state(): fuel_l (остаток, л), fuel_empty (бак пуст).
+	# Полный бак не приходит в словаре — оцениваем по максимуму, увиденному за сессию.
+	var fuel_l := _num("fuel_l", -1.0)
+	if fuel_l < 0.0:
+		_fuel_label.text = "FUEL —"
+		_fuel_label.add_theme_color_override("font_color", COL_DIM)
+		_fuel_frac = 0.0
+		_fuel_low = false
+		return
+	_fuel_max_l = maxf(_fuel_max_l, fuel_l)
+	_fuel_frac = clampf(fuel_l / maxf(_fuel_max_l, 1.0), 0.0, 1.0)
+	_fuel_low = _flag("fuel_empty") or _fuel_frac < FUEL_LOW_FRAC
+	_fuel_label.text = "FUEL %dL" % int(round(fuel_l))
+	var col := COL_WARN if _fuel_low else COL_TEXT
+	_fuel_label.add_theme_color_override("font_color", col)
 
 
 func _flaps_letter() -> String:
@@ -260,6 +286,7 @@ func _update_markers() -> void:
 
 func _draw() -> void:
 	_draw_throttle_bar()
+	_draw_fuel_bar()
 	_draw_aim()
 	if _show_vel:
 		_draw_velocity_marker()
@@ -281,6 +308,17 @@ func _draw_velocity_marker() -> void:
 	draw_circle(_vel_pos, 1.5, col)
 	draw_line(_vel_pos + Vector2(-r - 8.0, 0.0), _vel_pos + Vector2(-r - 2.0, 0.0), col, 1.5, true)
 	draw_line(_vel_pos + Vector2(r + 2.0, 0.0), _vel_pos + Vector2(r + 8.0, 0.0), col, 1.5, true)
+
+
+func _draw_fuel_bar() -> void:
+	# Полоса топлива под левым блоком цифр: ширина совпадает с VBoxLeft (28..220).
+	var x0 := 28.0
+	var x1 := 220.0
+	var y := size.y - 16.0
+	draw_line(Vector2(x0, y), Vector2(x1, y), COL_BAR_BG, 3.0, true)
+	if _fuel_frac > 0.0:
+		var col := COL_WARN if _fuel_low else COL_FUEL_OK
+		draw_line(Vector2(x0, y), Vector2(x0 + (x1 - x0) * _fuel_frac, y), col, 3.0, true)
 
 
 func _draw_throttle_bar() -> void:

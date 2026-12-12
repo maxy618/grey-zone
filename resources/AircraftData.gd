@@ -69,6 +69,14 @@ extends Resource
 @export var heat_wep_resume: float = 0.60
 ## Power loss factor while overheated (post-cutoff derate).
 @export var heat_overheat_power_factor: float = 0.55
+## Fuel: capacity, litres (I-16 type 24 internal tanks ~700 l).
+@export var fuel_capacity_l: float = 700.0
+## Fuel burn rate at rated sea-level power, litres/hour (full throttle,
+## no WEP). Actual burn scales with shaft power drawn, so WEP and
+## altitude lapse are reflected automatically.
+@export var fuel_burn_lph_at_rated: float = 320.0
+## Fuel flow at idle (throttle 0 but engine running), litres/hour.
+@export var fuel_idle_lph: float = 25.0
 ## Static (zero-speed) thrust at rated sea-level power, N. Prop disc loading
 ## of the 2.8 m VISh prop; tuned so the takeoff run lands near 210 m.
 @export var max_static_thrust_n: float = 10500.0
