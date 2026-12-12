@@ -12,6 +12,8 @@ class_name LeadIndicator
 ## ВАЛИДНОСТЬ (выбранный контракт): get_lead_point() возвращает Vector3.INF,
 ## если решения нет: цель вне max_range_m, вне конуса aim_cone_deg от носа
 ## стрелка, или перехвата не существует (цель уходит быстрее пули).
+## Диапазон/конус по умолчанию берутся из WeaponData.marker_max_range_m /
+## marker_cone_deg (flight), если ресурс задан; экспорты — фолбэк.
 ## is_valid(target) дублирует проверку для вызывающих, которым INF неудобен.
 ## HUD/LeadMarker обязан не рисовать маркер при INF (проверка is_finite()).
 
@@ -38,14 +40,14 @@ func get_lead_point(target: Node3D) -> Vector3:
 	var t_vel := _node_velocity(target)
 	var rel := t_pos - s_pos
 	var dist := rel.length()
-	if dist < 0.01 or dist > max_range_m:
+	if dist < 0.01 or dist > _effective_max_range():
 		_last_valid = false
 		_last_target = target
 		return Vector3.INF
 	# Конус: цель должна быть перед носом стрелка.
 	var fwd := _shooter_forward()
 	if fwd != Vector3.ZERO and dist > 0.001:
-		var cos_limit := cos(deg_to_rad(aim_cone_deg))
+		var cos_limit := cos(deg_to_rad(_effective_cone_deg()))
 		if fwd.dot(rel / dist) < cos_limit:
 			_last_valid = false
 			_last_target = target
@@ -180,6 +182,34 @@ func _node_velocity(node: Node3D) -> Vector3:
 					return v2 as Vector3
 		p = p.get_parent()
 	return Vector3.ZERO
+
+
+func _weapon_resource() -> Resource:
+	var s := _shooter_node()
+	if s != null:
+		for prop in ["data", "weapon_data", "weapon"]:
+			var res: Variant = s.get(prop)
+			if res is Resource:
+				return res as Resource
+	return null
+
+
+func _effective_max_range() -> float:
+	var res := _weapon_resource()
+	if res != null:
+		var v: Variant = res.get("marker_max_range_m")
+		if (v is float or v is int) and float(v) > 0.0:
+			return float(v)
+	return max_range_m
+
+
+func _effective_cone_deg() -> float:
+	var res := _weapon_resource()
+	if res != null:
+		var v: Variant = res.get("marker_cone_deg")
+		if (v is float or v is int) and float(v) > 0.0:
+			return float(v)
+	return aim_cone_deg
 
 
 func _effective_muzzle_velocity() -> float:

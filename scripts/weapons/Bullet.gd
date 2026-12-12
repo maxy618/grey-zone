@@ -11,23 +11,23 @@ class_name Bullet
 ##   диапазон источников 775–825 м/с; WT Wiki для И-16 Type 24: 4×7.62 ШКАС,
 ##   1800 выстр/мин, 3100 патронов — канон docs/DATA_SOURCES.md).
 ## - Гравитация: 9.81 м/с² (стандартная).
-## - Сопротивление воздуха: квадратичное, a = -k*|v|*v, k = 0.0016 1/м.
-##   Обоснование: пуля 7.62 мм, масса ~9.6 г (лёгкая пуля ЛПС), площадь миделя
-##   ~4.6e-5 м², Cd ~0.3 при сверхзвуке → k = 0.5*rho*Cd*A/m ≈ 0.5*1.225*0.3*4.6e-5/0.0096
-##   ≈ 0.0009 1/м у земли; с учётом нестационарного Cd на трансзвуке принято
-##   0.0016 1/м — на 300 м пуля теряет ~8% скорости и падает ~0.7 м, что совпадает
-##   с табличными данными для 7.62×54R на этой дистанции. Плотность воздуха по высоте
-##   не моделируется (ошибка <10% в рабочем диапазоне высот).
+## - Сопротивление воздуха: квадратичное, a = -k*|v|*v. Дефолт k = 0.00072 1/м
+##   из WeaponData.projectile_drag_k (flight): k = rho*Cd*A/(2m), пуля 7.62 мм
+##   m=0.0105 кг, Cd~0.30 при rho=1.225 → 0.00072 1/м у земли (обоснован,
+##   не подогнан). На 300 м потеря ~4% скорости, падение ~0.6 м. Плотность по
+##   высоте не моделируется (ошибка <10% в рабочем диапазоне высот).
 ## - Скорость носителя добавляется к начальной (выстрел из движущегося самолёта).
 
 signal hit(target: Object, component: String, point: Vector3, damage: float)
 
 const GRAVITY_MS2 := 9.81
-const DRAG_K := 0.0016 # 1/м, см. обоснование выше
+const DRAG_K := 0.00072 # 1/м, WeaponData.projectile_drag_k (см. обоснование выше)
 const MAX_LIFE_S := 3.0 # пуля живёт ~2.4 км; дальше урон ничтожен, пул не забиваем
 const DEFAULT_DAMAGE := 12.0 # урон одной пули 7.62 мм по компоненту (тюнинг DamageModel)
 
 var velocity: Vector3 = Vector3.ZERO
+var drag_k: float = DRAG_K
+var _life_max: float = MAX_LIFE_S
 var damage: float = DEFAULT_DAMAGE
 var shooter: Node3D = null
 var active: bool = false
@@ -65,7 +65,7 @@ func _ensure_visual() -> void:
 
 
 ## Запуск пули из пула. origin/dir — мировые; speed — muzzle_velocity_ms из WeaponData.
-func launch(origin: Vector3, dir: Vector3, speed: float, owner_node: Node3D, hit_damage: float = DEFAULT_DAMAGE) -> void:
+func launch(origin: Vector3, dir: Vector3, speed: float, owner_node: Node3D, hit_damage: float = DEFAULT_DAMAGE, drag: float = DRAG_K, life_s: float = MAX_LIFE_S) -> void:
 	_ensure_visual()
 	global_position = origin
 	var d := dir.normalized()
@@ -85,7 +85,9 @@ func launch(origin: Vector3, dir: Vector3, speed: float, owner_node: Node3D, hit
 	damage = hit_damage
 	shooter = owner_node
 	_rebuild_exclude(owner_node)
-	_life_left = MAX_LIFE_S
+	drag_k = drag if drag > 0.0 else DRAG_K
+	_life_max = life_s if life_s > 0.0 else MAX_LIFE_S
+	_life_left = _life_max
 	active = true
 	visible = true
 	_orient_to_velocity()
@@ -118,7 +120,7 @@ func _physics_process(delta: float) -> void:
 	# ошибка по траектории на 300 м < 1 см, для пули допустимо).
 	var speed := velocity.length()
 	if speed > 0.001:
-		velocity -= velocity * (DRAG_K * speed * delta)
+		velocity -= velocity * (drag_k * speed * delta)
 	velocity.y -= GRAVITY_MS2 * delta
 
 	var from := global_position

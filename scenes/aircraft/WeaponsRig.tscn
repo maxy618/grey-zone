@@ -1,0 +1,16 @@
+[gd_scene load_steps=4 format=3 uid="uid://weaponsrig0001"]
+
+[ext_resource type="Script" path="res://scripts/weapons/WeaponSystem.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/damage/DamageModel.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/weapons/LeadIndicator.gd" id="3"]
+
+[node name="WeaponsRig" type="Node3D"]
+
+[node name="WeaponSystem" type="Node3D" parent="."]
+script = ExtResource("1")
+
+[node name="DamageModel" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="LeadIndicator" type="Node3D" parent="."]
+script = ExtResource("3")

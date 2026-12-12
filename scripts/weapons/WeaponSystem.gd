@@ -92,6 +92,8 @@ func _fire_volley() -> void:
 		_resolve_muzzles()
 	var speed := _muzzle_velocity_ms()
 	var conv := _convergence_m()
+	var drag := _field(_weapon_data(), ["projectile_drag_k"], Bullet.DRAG_K)
+	var life_s := _field(_weapon_data(), ["projectile_lifetime_s"], Bullet.MAX_LIFE_S)
 	var origin := global_position
 	var fwd := _aircraft_forward()
 	var converge_point: Vector3 = origin + fwd * conv
@@ -107,7 +109,7 @@ func _fire_volley() -> void:
 		var bullet := _next_bullet()
 		if bullet == null:
 			break
-		bullet.launch(from, dir, speed, _shooter_node(), bullet_damage)
+		bullet.launch(from, dir, speed, _shooter_node(), bullet_damage, drag, life_s)
 		ammo_remaining -= 1
 		ammo_changed.emit(ammo_remaining)
 	fired.emit()
@@ -128,7 +130,10 @@ func _build_pool() -> void:
 	var host := _pool_host()
 	if host == null:
 		return
-	for i in pool_size:
+	var n := int(_field(_weapon_data(), ["projectile_pool_size"], float(pool_size)))
+	if n <= 0:
+		n = pool_size
+	for i in n:
 		var b := Bullet.new()
 		b.name = "Bullet_%d" % i
 		host.add_child(b)
